@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring Boot Kafka Live Demo</title>
+    <!-- Modern font from Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome for beautiful icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SockJS and STOMP CDNs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+    <div class="background-decor">
+        <div class="circle circle-1"></div>
+        <div class="circle circle-2"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="logo-area">
+                <i class="fa-brands fa-envira logo-icon"></i>
+                <div class="logo-text">
+                    <h1>Kafka Interactive Console</h1>
+                    <p>Spring Boot 3 + Java 21 + Docker Kraft Demo</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div id="connection-status" class="status-badge status-connecting">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Đang kết nối WebSocket...</span>
+                </div>
+                <button id="btn-reset-metrics" class="btn btn-secondary">
+                    <i class="fa-solid fa-rotate-left"></i> Reset Metrics
+                </button>
+            </div>
+        </header>
+
+        <!-- DASHBOARD METRICS -->
+        <section class="metrics-grid">
+            <div class="metric-card card-sent">
+                <div class="metric-icon"><i class="fa-solid fa-paper-plane"></i></div>
+                <div class="metric-info">
+                    <h3>Tin nhắn Đã Gửi</h3>
+                    <div class="metric-value" id="metric-sent">0</div>
+                </div>
+            </div>
+            <div class="metric-card card-received">
+                <div class="metric-icon"><i class="fa-solid fa-inbox"></i></div>
+                <div class="metric-info">
+                    <h3>Tin nhắn Đã Nhận</h3>
+                    <div class="metric-value" id="metric-received">0</div>
+                </div>
+            </div>
+            <div class="metric-card card-retry">
+                <div class="metric-icon"><i class="fa-solid fa-arrows-spin"></i></div>
+                <div class="metric-info">
+                    <h3>Số lần Thử Lại (Retry)</h3>
+                    <div class="metric-value" id="metric-retry">0</div>
+                </div>
+            </div>
+            <div class="metric-card card-dlt">
+                <div class="metric-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
+                <div class="metric-info">
+                    <h3>Lỗi vào DLT (Dead Letter)</h3>
+                    <div class="metric-value" id="metric-dlt">0</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN LAYOUT -->
+        <main class="main-content">
+            <!-- LEFT PANEL: CONTROL SCENARIOS -->
+            <section class="control-panel">
+                <h2 class="section-title"><i class="fa-solid fa-sliders"></i> Kích Hoạt Kịch Bản (Producer)</h2>
+
+                <!-- Scenario 1: Simple Message -->
+                <div class="scenario-card">
+                    <div class="scenario-header">
+                        <h4>1. Simple Message (Topic: <code>demo-simple</code>)</h4>
+                        <span class="badge">String</span>
+                    </div>
+                    <p class="scenario-desc">Gửi một tin nhắn văn bản đơn giản đến Kafka broker và nhận về tức thì.</p>
+                    <div class="form-group row-input">
+                        <input type="text" id="simple-msg-input" value="Xin chào Kafka từ Antigravity!" placeholder="Nhập tin nhắn..." class="form-control">
+                        <button id="btn-send-simple" class="btn btn-primary">Gửi</button>
+                    </div>
+                </div>
+
+                <!-- Scenario 2: JSON Object -->
+                <div class="scenario-card">
+                    <div class="scenario-header">
+                        <h4>2. JSON Object (Topic: <code>demo-json</code>)</h4>
+                        <span class="badge">Object JSON</span>
+                    </div>
+                    <p class="scenario-desc">Gửi một Order Event. Đối tượng được serialize sang JSON ở Producer và deserialize ở Consumer.</p>
+                    <div class="form-group">
+                        <label for="json-msg-input">Dữ liệu đơn hàng (JSON):</label>
+                        <textarea id="json-msg-input" class="form-control mono" rows="4">
+{
+  "orderId": "ORD-58392",
+  "productName": "MacBook Pro M3",
+  "quantity": 1,
+  "price": 1999.99,
+  "timestamp": 1716309880000
+}</textarea>
+                        <button id="btn-send-json" class="btn btn-primary btn-block">Gửi JSON Order</button>
+                    </div>
+                </div>
+
+                <!-- Scenario 3: Non-Blocking Retry & DLT -->
+                <div class="scenario-card">
+                    <div class="scenario-header">
+                        <h4>3. Retry & DLT (Topic: <code>demo-retry</code>)</h4>
+                        <span class="badge badge-warning">Error & Retry</span>
+                    </div>
+                    <p class="scenario-desc">Cấu hình 3 lần Retry giãn cách lũy thừa. Nhập từ khóa <code>fail</code> hoặc <code>error</code> để bắt buộc Consumer ném ra ngoại lệ.</p>
+                    <div class="form-group row-input">
+                        <input type="text" id="retry-msg-input" value="Trigger an error here to test retry" placeholder="Nhập tin nhắn..." class="form-control">
+                        <div class="btn-group">
+                            <button id="btn-send-retry-success" class="btn btn-success">Gửi Thành Công</button>
+                            <button id="btn-send-retry-fail" class="btn btn-danger">Gửi Gây Lỗi (fail)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scenario 4: Kafka Transactions -->
+                <div class="scenario-card">
+                    <div class="scenario-header">
+                        <h4>4. Transactions (Topic: <code>demo-transaction</code>)</h4>
+                        <span class="badge badge-accent">Atomic Tx</span>
+                    </div>
+                    <p class="scenario-desc">Gửi hàng loạt 3 tin nhắn trong một Transaction. Chứng minh sự khác biệt của Consumer <code>Read Committed</code> vs <code>Read Uncommitted</code>.</p>
+                    <div class="form-group">
+                        <div class="messages-tx-list">
+                            <input type="text" class="form-control tx-msg" value="Tx Message #1">
+                            <input type="text" class="form-control tx-msg" value="Tx Message #2">
+                            <input type="text" class="form-control tx-msg" value="Tx Message #3">
+                        </div>
+                        <div class="btn-group-full">
+                            <button id="btn-send-tx-commit" class="btn btn-success">Commit Transaction</button>
+                            <button id="btn-send-tx-rollback" class="btn btn-danger">Rollback Transaction</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scenario 5: Partitions & Concurrency -->
+                <div class="scenario-card">
+                    <div class="scenario-header">
+                        <h4>5. Partitions & Concurrency (Topic: <code>demo-partition</code>)</h4>
+                        <span class="badge badge-info">3 Partitions</span>
+                    </div>
+                    <p class="scenario-desc">Topic có 3 partitions. Tin nhắn cùng <code>Key</code> sẽ vào cùng partition. Lắng nghe bởi 3 thread xử lý đồng thời.</p>
+                    <div class="form-group">
+                        <div class="partition-inputs">
+                            <input type="text" id="partition-key-input" value="user-99" placeholder="Partition Key" class="form-control key-input">
+                            <input type="text" id="partition-msg-input" value="Thông tin phân vùng" placeholder="Tin nhắn..." class="form-control message-input">
+                        </div>
+                        <button id="btn-send-partition" class="btn btn-primary btn-block">Gửi với Partition Key</button>
+                        <div class="partition-quick-send">
+                            <span>Gửi nhanh: </span>
+                            <button class="btn btn-sm btn-secondary btn-quick-p" data-key="key-A">Key-A</button>
+                            <button class="btn btn-sm btn-secondary btn-quick-p" data-key="key-B">Key-B</button>
+                            <button class="btn btn-sm btn-secondary btn-quick-p" data-key="key-C">Key-C</button>
+                            <button class="btn btn-sm btn-secondary btn-quick-p" data-key="">Random Key</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: CONSOLE LOGS -->
+            <section class="console-panel">
+                <div class="console-header">
+                    <h2><i class="fa-solid fa-terminal"></i> Live Log Console</h2>
+                    <div class="console-actions">
+                        <button id="btn-clear-console" class="btn btn-sm btn-secondary">
+                            <i class="fa-solid fa-trash-can"></i> Xóa Console
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <button class="filter-btn active" data-filter="all">Tất cả</button>
+                    <button class="filter-btn" data-filter="PRODUCER">Producer</button>
+                    <button class="filter-btn" data-filter="CONSUMER">Consumer</button>
+                    <button class="filter-btn" data-filter="RETRY">Retry/DLT</button>
+                    <button class="filter-btn" data-filter="TX">Transactions</button>
+                    <button class="filter-btn" data-filter="CONCURRENCY">Concurrency</button>
+                    <button class="filter-btn" data-filter="SYSTEM">System</button>
+                </div>
+
+                <div class="console-log-wrapper">
+                    <div id="console-logs" class="console-logs">
+                        <div class="log-entry log-system">
+                            <span class="log-time">[Hệ thống]</span>
+                            <span class="log-tag">SYSTEM</span>
+                            <span class="log-text">Khởi động Live Console. Đang chờ log từ Kafka Broker...</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
