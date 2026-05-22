@@ -1,0 +1,83 @@
+# ===========================
+# Java / Maven
+# ===========================
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+
+# Maven wrapper cache
+.mvn/repository/
+
+# ===========================
+# Spring Boot
+# ===========================
+application-local.yml
+application-local.yaml
+application-secrets.yml
+application-secrets.yaml
+
+# ===========================
+# IDE - IntelliJ IDEA
+# ===========================
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# IDE - VS Code
+.vscode/
+
+# IDE - Eclipse
+.classpath
+.project
+.settings/
+bin/
+
+# ===========================
+# OS
+# ===========================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+
+# ===========================
+# Logs
+# ===========================
+*.log
+logs/
+/tmp/*.log
+
+# ===========================
+# Docker
+# ===========================
+docker-compose.override.yml
+
+# ===========================
+# AWS / Secrets (QUAN TRỌNG - không commit credentials)
+# ===========================
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+aws-credentials.yml
+secrets.yml
+
+# ===========================
+# Kafka local data
+# ===========================
+kafka-logs/
+kraft-combined-logs/
+
